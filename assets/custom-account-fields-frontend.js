@@ -6,18 +6,18 @@
   }
 
   const messages = {
-    required: 'Campo obrigatório.',
-    email: 'Informe um e-mail válido.',
-    url: 'Informe uma URL válida.',
-    tel: 'Informe um telefone válido.',
-    number: 'Informe um número válido.',
-    date: 'Informe uma data válida.',
-    cpf: 'Informe um CPF válido.',
-    cnpj: 'Informe um CNPJ válido.',
-    cpf_cnpj: 'Informe um CPF ou CNPJ válido.',
-    cep: 'Informe um CEP válido.',
-    custom: 'Formato inválido.',
-    invalid: 'Verifique este campo.',
+    required: 'This field is required.',
+    email: 'Enter a valid email address.',
+    url: 'Enter a valid URL.',
+    tel: 'Enter a valid phone number.',
+    number: 'Enter a valid number.',
+    date: 'Enter a valid date.',
+    cpf: 'Enter a valid CPF.',
+    cnpj: 'Enter a valid CNPJ.',
+    cpf_cnpj: 'Enter a valid CPF or CNPJ.',
+    cep: 'Enter a valid postal code.',
+    custom: 'Invalid format.',
+    invalid: 'Please check this field.',
     ...(window.customAccountFieldsValidation?.messages || {}),
   };
 

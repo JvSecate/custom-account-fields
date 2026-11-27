@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Custom Account Fields
  * Description: Adds configurable customer account fields for WooCommerce registration, account editing, and admin user profiles.
- * Version: 0.3.4b3
+ * Version: 0.3.4b4
  * Author: Jv Secate
  * Requires Plugins: woocommerce
  * Text Domain: custom-account-fields
@@ -21,7 +21,7 @@ final class Custom_Account_Fields_Plugin {
     private const NONCE_ACTION   = 'custom_account_fields_save';
     private const NONCE_NAME     = 'custom_account_fields_nonce';
     private const FORM_MARKER    = 'custom_account_fields_form';
-    private const VERSION        = '0.3.4b3';
+    private const VERSION        = '0.3.4b4';
 
     private static ?self $instance = null;
 
@@ -421,18 +421,18 @@ final class Custom_Account_Fields_Plugin {
 
         wp_localize_script('custom-account-fields-frontend', 'customAccountFieldsValidation', [
             'messages' => [
-                'required' => __('Campo obrigatório.', 'custom-account-fields'),
-                'email'    => __('Informe um e-mail válido.', 'custom-account-fields'),
-                'url'      => __('Informe uma URL válida.', 'custom-account-fields'),
-                'tel'      => __('Informe um telefone válido.', 'custom-account-fields'),
-                'number'   => __('Informe um número válido.', 'custom-account-fields'),
-                'date'     => __('Informe uma data válida.', 'custom-account-fields'),
-                'cpf'      => __('Informe um CPF válido.', 'custom-account-fields'),
-                'cnpj'     => __('Informe um CNPJ válido.', 'custom-account-fields'),
-                'cpf_cnpj' => __('Informe um CPF ou CNPJ válido.', 'custom-account-fields'),
-                'cep'      => __('Informe um CEP válido.', 'custom-account-fields'),
-                'custom'   => __('Formato inválido.', 'custom-account-fields'),
-                'invalid'  => __('Verifique este campo.', 'custom-account-fields'),
+                'required' => __('This field is required.', 'custom-account-fields'),
+                'email'    => __('Enter a valid email address.', 'custom-account-fields'),
+                'url'      => __('Enter a valid URL.', 'custom-account-fields'),
+                'tel'      => __('Enter a valid phone number.', 'custom-account-fields'),
+                'number'   => __('Enter a valid number.', 'custom-account-fields'),
+                'date'     => __('Enter a valid date.', 'custom-account-fields'),
+                'cpf'      => __('Enter a valid CPF.', 'custom-account-fields'),
+                'cnpj'     => __('Enter a valid CNPJ.', 'custom-account-fields'),
+                'cpf_cnpj' => __('Enter a valid CPF or CNPJ.', 'custom-account-fields'),
+                'cep'      => __('Enter a valid postal code.', 'custom-account-fields'),
+                'custom'   => __('Invalid format.', 'custom-account-fields'),
+                'invalid'  => __('Please check this field.', 'custom-account-fields'),
             ],
         ]);
     }
