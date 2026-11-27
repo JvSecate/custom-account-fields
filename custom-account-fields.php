@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Custom Account Fields
  * Description: Adds configurable customer account fields for WooCommerce registration, account editing, and admin user profiles.
- * Version: 0.3.3
+ * Version: 0.3.4b1
  * Author: Jv Secate
  * Requires Plugins: woocommerce
  * Text Domain: custom-account-fields
@@ -20,7 +20,8 @@ final class Custom_Account_Fields_Plugin {
     private const VERSION_OPTION = 'custom_account_fields_version';
     private const NONCE_ACTION   = 'custom_account_fields_save';
     private const NONCE_NAME     = 'custom_account_fields_nonce';
-    private const VERSION        = '0.3.3';
+    private const FORM_MARKER    = 'custom_account_fields_form';
+    private const VERSION        = '0.3.4b1';
 
     private static ?self $instance = null;
 
@@ -758,6 +759,8 @@ JS;
     // -------------------------------------------------------------------------
 
     public function render_registration_fields(): void {
+        echo '<input type="hidden" name="' . esc_attr(self::FORM_MARKER) . '" value="register" />';
+
         foreach ($this->fields_for_location('register') as $field) {
             $this->render_frontend_field($field, 'register');
         }
@@ -802,7 +805,7 @@ JS;
             return;
         }
 
-        $fields = $this->fields_for_location('admin');
+        $fields = $this->admin_profile_fields();
         if ($fields === []) {
             return;
         }
@@ -898,12 +901,12 @@ JS;
     // Validation
     // -------------------------------------------------------------------------
 
-    private function validate_posted_field(WP_Error $errors, array $field): void {
+    private function validate_posted_field(WP_Error $errors, array $field, bool $enforce_required = true): void {
         $key = (string) $field['key'];
         $value = isset($_POST[$key]) ? trim((string) wp_unslash($_POST[$key])) : '';
         $label = esc_html((string) $field['label']);
 
-        if ($field['required'] === '1' && $value === '') {
+        if ($enforce_required && $field['required'] === '1' && $value === '') {
             $errors->add($key . '_required', sprintf(__('%s is required.', 'custom-account-fields'), $label));
             return;
         }
@@ -916,7 +919,13 @@ JS;
         }
     }
 
-    public function validate_registration_fields(WP_Error $errors, string $username, string $email): WP_Error {
+    public function validate_registration_fields(WP_Error $errors, $username, $email): WP_Error {
+        // WooCommerce also fires this filter for checkout and programmatic account creation,
+        // where these fields are not rendered. Only validate the form that printed them.
+        if (!$this->is_registration_form_submission()) {
+            return $errors;
+        }
+
         foreach ($this->fields_for_location('register') as $field) {
             $this->validate_posted_field($errors, $field);
         }
@@ -935,8 +944,9 @@ JS;
             return;
         }
 
-        foreach ($this->fields_for_location('admin') as $field) {
-            $this->validate_posted_field($errors, $field);
+        // Admin profile inputs are rendered as optional, so required is not enforced here.
+        foreach ($this->admin_profile_fields() as $field) {
+            $this->validate_posted_field($errors, $field, false);
         }
     }
 
@@ -945,6 +955,10 @@ JS;
     // -------------------------------------------------------------------------
 
     public function save_registration_fields(int $customer_id): void {
+        if (!$this->is_registration_form_submission()) {
+            return;
+        }
+
         foreach ($this->fields_for_location('register') as $field) {
             $this->save_field_to_user($customer_id, $field);
         }
@@ -961,7 +975,7 @@ JS;
             return;
         }
 
-        foreach ($this->fields_for_location('admin') as $field) {
+        foreach ($this->admin_profile_fields() as $field) {
             $this->save_field_to_user($user_id, $field);
         }
     }
@@ -1024,6 +1038,44 @@ JS;
 
             update_user_meta($user_id, $key, $default);
         }
+    }
+
+    private function is_registration_form_submission(): bool {
+        return isset($_POST[self::FORM_MARKER]) && $_POST[self::FORM_MARKER] === 'register';
+    }
+
+    /**
+     * Admin fields minus keys the user profile screen already edits (WordPress core and
+     * WooCommerce customer meta). Rendering those twice posts duplicate input names.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function admin_profile_fields(): array {
+        $native = array_flip($this->native_profile_keys());
+
+        return array_values(array_filter($this->fields_for_location('admin'), static function (array $field) use ($native): bool {
+            return !isset($native[$field['key']]);
+        }));
+    }
+
+    /** @return array<int,string> */
+    private function native_profile_keys(): array {
+        $keys = ['first_name', 'last_name', 'nickname', 'description', 'display_name', 'user_email', 'email', 'url'];
+
+        if (class_exists('WC_Admin_Profile')) {
+            try {
+                $profile = (new ReflectionClass('WC_Admin_Profile'))->newInstanceWithoutConstructor();
+                foreach ((array) $profile->get_customer_meta_fields() as $section) {
+                    if (isset($section['fields']) && is_array($section['fields'])) {
+                        $keys = array_merge($keys, array_map('strval', array_keys($section['fields'])));
+                    }
+                }
+            } catch (Throwable $e) {
+                // Fall back to core keys only.
+            }
+        }
+
+        return (array) apply_filters('custom_account_fields_native_profile_keys', $keys);
     }
 
     private function can_manage_user_fields(int $user_id): bool {
