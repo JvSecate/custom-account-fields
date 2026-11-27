@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Custom Account Fields
  * Description: Adds configurable customer account fields for WooCommerce registration, account editing, and admin user profiles.
- * Version: 0.3.4b2
+ * Version: 0.3.4b3
  * Author: Jv Secate
  * Requires Plugins: woocommerce
  * Text Domain: custom-account-fields
@@ -21,7 +21,7 @@ final class Custom_Account_Fields_Plugin {
     private const NONCE_ACTION   = 'custom_account_fields_save';
     private const NONCE_NAME     = 'custom_account_fields_nonce';
     private const FORM_MARKER    = 'custom_account_fields_form';
-    private const VERSION        = '0.3.4b2';
+    private const VERSION        = '0.3.4b3';
 
     private static ?self $instance = null;
 
@@ -69,13 +69,15 @@ final class Custom_Account_Fields_Plugin {
     public static function activate(): void {
         load_plugin_textdomain('custom-account-fields', false, dirname(plugin_basename(__FILE__)) . '/languages');
 
-        $fields = self::load_default_fields_from_json();
-        if (get_option(self::OPTION_NAME, null) === null) {
+        $plugin = self::instance();
+        $fields = get_option(self::OPTION_NAME, null);
+        if ($fields === null) {
+            $fields = $plugin->merge_missing_fields([], self::load_default_fields_from_json());
             add_option(self::OPTION_NAME, $fields);
         }
 
         update_option(self::VERSION_OPTION, self::VERSION);
-        self::apply_missing_defaults_to_all_users($fields);
+        self::apply_missing_defaults_to_all_users($plugin->get_fields());
     }
 
     public function maybe_migrate(): void {
@@ -95,7 +97,10 @@ final class Custom_Account_Fields_Plugin {
             }
         }
 
-        $fields = $this->merge_missing_fields($fields, self::load_default_fields_from_json());
+        // Defaults seed a fresh install only; fields the admin removed must not come back on update.
+        if ($existing === null) {
+            $fields = $this->merge_missing_fields($fields, self::load_default_fields_from_json());
+        }
 
         update_option(self::OPTION_NAME, $fields);
         update_option(self::VERSION_OPTION, self::VERSION);
@@ -1042,15 +1047,24 @@ JS;
 
     /** @param array<int,array<string,mixed>> $fields */
     private static function apply_missing_defaults_to_all_users(array $fields): void {
+        $fields = self::fields_with_stored_default($fields);
+        if ($fields === []) {
+            return;
+        }
+
         $paged = 1;
 
         do {
             $query = new WP_User_Query([
-                'fields' => 'ID',
-                'number' => 500,
-                'paged'  => $paged,
+                'fields'      => 'ID',
+                'number'      => 500,
+                'paged'       => $paged,
+                'count_total' => false,
             ]);
             $user_ids = array_map('intval', $query->get_results());
+            if ($user_ids !== []) {
+                update_meta_cache('user', $user_ids);
+            }
 
             foreach ($user_ids as $user_id) {
                 self::apply_missing_defaults_to_user($user_id, $fields);
@@ -1060,9 +1074,24 @@ JS;
         } while ($user_ids !== []);
     }
 
+    /**
+     * Fields whose default must be written to user meta. An empty text default reads the
+     * same as a missing meta key, so storing it only adds rows.
+     *
+     * @param array<int,array<string,mixed>> $fields
+     * @return array<int,array<string,mixed>>
+     */
+    private static function fields_with_stored_default(array $fields): array {
+        return array_values(array_filter($fields, static function ($field): bool {
+            return is_array($field)
+                && !empty($field['key'])
+                && (($field['type'] ?? '') === 'checkbox' || (string) ($field['default_value'] ?? '') !== '');
+        }));
+    }
+
     /** @param array<int,array<string,mixed>> $fields */
     private static function apply_missing_defaults_to_user(int $user_id, array $fields): void {
-        foreach ($fields as $field) {
+        foreach (self::fields_with_stored_default($fields) as $field) {
             if (!is_array($field) || empty($field['key'])) {
                 continue;
             }
