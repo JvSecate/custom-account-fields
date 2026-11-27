@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Custom Account Fields
  * Description: Adds configurable customer account fields for WooCommerce registration, account editing, and admin user profiles.
- * Version: 0.3.4b1
+ * Version: 0.3.4b2
  * Author: Jv Secate
  * Requires Plugins: woocommerce
  * Text Domain: custom-account-fields
@@ -21,7 +21,7 @@ final class Custom_Account_Fields_Plugin {
     private const NONCE_ACTION   = 'custom_account_fields_save';
     private const NONCE_NAME     = 'custom_account_fields_nonce';
     private const FORM_MARKER    = 'custom_account_fields_form';
-    private const VERSION        = '0.3.4b1';
+    private const VERSION        = '0.3.4b2';
 
     private static ?self $instance = null;
 
@@ -172,7 +172,7 @@ final class Custom_Account_Fields_Plugin {
         $key   = isset($field['key'])   ? sanitize_key((string) $field['key'])         : '';
         $label = isset($field['label']) ? sanitize_text_field((string) $field['label']) : '';
 
-        if ($key === '' || $label === '') {
+        if ($key === '' || $label === '' || $this->is_reserved_key($key)) {
             return null;
         }
 
@@ -201,13 +201,46 @@ final class Custom_Account_Fields_Plugin {
             'autocomplete'       => isset($field['autocomplete']) ? sanitize_text_field((string) $field['autocomplete']) : '',
             'options'            => isset($field['options']) ? sanitize_textarea_field((string) $field['options']) : '',
             'validation'         => $validation,
-            'validation_regex'   => isset($field['validation_regex']) ? sanitize_text_field((string) $field['validation_regex']) : '',
+            'validation_regex'   => isset($field['validation_regex']) ? $this->normalize_regex((string) $field['validation_regex']) : '',
             'validation_message' => isset($field['validation_message']) ? sanitize_text_field((string) $field['validation_message']) : '',
         ];
 
         $normalized['default_value'] = $this->sanitize_field_value($normalized, $normalized['default_value']);
 
         return $normalized;
+    }
+
+    /**
+     * Keys that must never be written from a form: protected meta, roles/capabilities and
+     * session data. A field using one of them would let a form overwrite account internals.
+     */
+    private function is_reserved_key(string $key): bool {
+        $reserved = $key[0] === '_'
+            || in_array($key, ['session_tokens', 'user_pass', 'user_login', 'user_activation_key'], true)
+            || preg_match('/(capabilities|user_level|user-settings|user-settings-time)$/', $key) === 1;
+
+        return (bool) apply_filters('custom_account_fields_is_reserved_key', $reserved, $key);
+    }
+
+    /**
+     * Stores the regex in /pattern/flags form, using only flags both PHP and JavaScript
+     * understand, and drops it if PHP cannot compile it.
+     */
+    private function normalize_regex(string $regex): string {
+        $regex = trim(wp_check_invalid_utf8($regex));
+        if ($regex === '') {
+            return '';
+        }
+
+        if (preg_match('#^/.*/[a-zA-Z]*$#s', $regex) !== 1) {
+            $regex = '/' . str_replace('/', '\\/', $regex) . '/';
+        }
+
+        if (preg_match('#^/.*/[imsu]*$#s', $regex) !== 1 || @preg_match($regex, '') === false) {
+            return '';
+        }
+
+        return $regex;
     }
 
     /** @return array<int,array<string,mixed>> */
@@ -289,7 +322,8 @@ final class Custom_Account_Fields_Plugin {
             case 'custom':
                 $regex = trim((string) ($field['validation_regex'] ?? ''));
                 if ($regex !== '') {
-                    $ok = @preg_match($regex, $value) === 1;
+                    $result = @preg_match($regex, $value);
+                    $ok = $result === false || $result === 1;
                     if (!$ok && $custom_msg === '') {
                         $custom_msg = sprintf(__('%s has an invalid format.', 'custom-account-fields'), $label);
                     }
@@ -670,8 +704,8 @@ JS;
     /** @param int|string $index */
     private function render_admin_card($index, array $field, array $types, array $validations): void {
         $n = 'fields[' . esc_attr((string) $index) . ']';
-        $label = $field['label'] !== '' ? $field['label'] : ($field['key'] !== '' ? $field['key'] : esc_html__('(new field)', 'custom-account-fields'));
-        $meta = esc_html($field['type'] ?? 'text');
+        $label = $field['label'] !== '' ? $field['label'] : ($field['key'] !== '' ? $field['key'] : __('(new field)', 'custom-account-fields'));
+        $meta = (string) ($field['type'] ?? 'text');
         ?>
         <div class="caf-field-card" draggable="true">
             <div class="caf-field-card-header">
@@ -785,7 +819,7 @@ JS;
     private function render_frontend_field(array $field, string $context, $current_value = null): void {
         $key = (string) $field['key'];
         $type = (string) $field['type'];
-        $posted_value = isset($_POST[$key]) ? wp_unslash($_POST[$key]) : null;
+        $posted_value = $this->get_posted_value($key);
         $value = $posted_value !== null ? $posted_value : $current_value;
         $required = $field['required'] === '1';
         $field_id = 'caf_' . $context . '_' . $key;
@@ -903,11 +937,16 @@ JS;
 
     private function validate_posted_field(WP_Error $errors, array $field, bool $enforce_required = true): void {
         $key = (string) $field['key'];
-        $value = isset($_POST[$key]) ? trim((string) wp_unslash($_POST[$key])) : '';
+        $value = trim((string) $this->get_posted_value($key));
         $label = esc_html((string) $field['label']);
 
         if ($enforce_required && $field['required'] === '1' && $value === '') {
             $errors->add($key . '_required', sprintf(__('%s is required.', 'custom-account-fields'), $label));
+            return;
+        }
+
+        if ($value !== '' && $field['type'] === 'select' && !array_key_exists($value, $this->parse_select_options((string) $field['options']))) {
+            $errors->add($key . '_invalid', sprintf(__('%s has an invalid option.', 'custom-account-fields'), $label));
             return;
         }
 
@@ -988,14 +1027,16 @@ JS;
     private function save_field_to_user(int $user_id, array $field): void {
         $key = (string) $field['key'];
 
-        if (!isset($_POST[$key])) {
+        $posted = $this->get_posted_value($key);
+
+        if ($posted === null) {
             if ($field['type'] === 'checkbox') {
                 update_user_meta($user_id, $key, '0');
             }
             return;
         }
 
-        $value = $this->sanitize_field_value($field, wp_unslash($_POST[$key]));
+        $value = $this->sanitize_field_value($field, $posted);
         update_user_meta($user_id, $key, $value);
     }
 
@@ -1089,6 +1130,15 @@ JS;
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    /** Unslashed scalar POST value, or null when missing or not a scalar. */
+    private function get_posted_value(string $key): ?string {
+        if (!isset($_POST[$key]) || !is_scalar($_POST[$key])) {
+            return null;
+        }
+
+        return (string) wp_unslash($_POST[$key]);
+    }
 
     /** @param array<string,mixed> $field @param mixed $raw_value */
     private function sanitize_field_value(array $field, $raw_value): string {
