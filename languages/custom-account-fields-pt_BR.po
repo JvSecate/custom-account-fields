@@ -295,3 +295,18 @@ msgstr "Verifique este campo."
 #: custom-account-fields/custom-account-fields.php
 msgid "%s has an invalid option."
 msgstr "%s possui uma opção inválida."
+
+msgid "Person type"
+msgstr "Tipo de pessoa"
+
+msgid "Individual (CPF)"
+msgstr "Pessoa física (CPF)"
+
+msgid "Company (CNPJ)"
+msgstr "Pessoa jurídica (CNPJ)"
+
+msgid "<strong>CPF</strong> is missing or invalid."
+msgstr "O <strong>CPF</strong> está ausente ou é inválido."
+
+msgid "<strong>CNPJ</strong> is missing or invalid."
+msgstr "O <strong>CNPJ</strong> está ausente ou é inválido."
