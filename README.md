@@ -144,3 +144,9 @@ Included files:
 - `custom-account-fields-pt_BR.mo`
 
 To update translations later, regenerate the POT file from the PHP source and update the `.po` / `.mo` files.
+
+---
+
+## Checkout CPF / CNPJ
+
+On the classic checkout the plugin adds **Person type**, **CPF** and **CNPJ** billing fields (validated server-side). Values are saved on the order as `_billing_persontype`, `_billing_cpf` and `_billing_cnpj`, so ERPs reading the order REST API/webhook (e.g. Bling, through the `order-rest-fields` plugin) receive them. Disable with `add_filter('custom_account_fields_checkout_documents_enabled', '__return_false');` if another plugin already provides these fields. The block-based checkout is not covered.

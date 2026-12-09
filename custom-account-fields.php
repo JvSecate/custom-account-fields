@@ -1210,3 +1210,5 @@ JS;
 
 register_activation_hook(__FILE__, ['Custom_Account_Fields_Plugin', 'activate']);
 add_action('plugins_loaded', ['Custom_Account_Fields_Plugin', 'instance']);
+
+require_once __DIR__ . '/includes/checkout-documents.php';
