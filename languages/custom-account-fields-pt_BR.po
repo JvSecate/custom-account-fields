@@ -81,9 +81,6 @@ msgid "Admin user profile"
 msgstr "Perfil de usuário no admin"
 
 #: custom-account-fields/custom-account-fields.php:692
-msgid "Affiliated"
-msgstr "Afiliado"
-
 #: custom-account-fields/custom-account-fields.php:704
 msgid "Applied to new users and to existing users that do not yet have this meta key. For checkboxes, use 1 or 0."
 msgstr "Aplicado a novos usuários e a usuários existentes que ainda não possuem esta chave meta. Para checkboxes, use 1 ou 0."
@@ -310,3 +307,18 @@ msgstr "O <strong>CPF</strong> está ausente ou é inválido."
 
 msgid "<strong>CNPJ</strong> is missing or invalid."
 msgstr "O <strong>CNPJ</strong> está ausente ou é inválido."
+
+msgid "First Name"
+msgstr "Nome"
+
+msgid "Last Name"
+msgstr "Sobrenome"
+
+msgid "Phone"
+msgstr "Telefone / Celular"
+
+msgid "Affiliated"
+msgstr "Afiliado"
+
+msgid "Reseller"
+msgstr "Revendedor"

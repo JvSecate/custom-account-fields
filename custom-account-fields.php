@@ -267,7 +267,7 @@ final class Custom_Account_Fields_Plugin {
             return '';
         }
 
-        $label = esc_html((string) $field['label']);
+        $label = esc_html($this->field_label($field));
         $ok = true;
 
         switch ($rule) {
@@ -821,6 +821,14 @@ JS;
     }
 
     /** @param array<string,mixed> $field */
+    private function field_label(array $field): string {
+        $label = (string) $field['label'];
+        // Labels are stored in the database; the stock ones are translatable, custom ones pass through unchanged.
+        $translated = __($label, 'custom-account-fields'); // phpcs:ignore WordPress.WP.I18n
+        return $translated;
+    }
+
+    /** @param array<string,mixed> $field */
     private function render_frontend_field(array $field, string $context, $current_value = null): void {
         $key = (string) $field['key'];
         $type = (string) $field['type'];
@@ -830,7 +838,7 @@ JS;
         $field_id = 'caf_' . $context . '_' . $key;
         $required_html = $required ? ' <span class="required">*</span>' : '';
         echo '<p class="form-row form-row-wide custom-account-field custom-account-field--' . esc_attr($key) . '">';
-        echo '<label for="' . esc_attr($field_id) . '">' . esc_html((string) $field['label']) . $required_html . '</label>';
+        echo '<label for="' . esc_attr($field_id) . '">' . esc_html($this->field_label($field)) . $required_html . '</label>';
         $this->render_field_input($field, $field_id, $value, $required, 'input-text');
         echo '</p>';
     }
@@ -858,7 +866,7 @@ JS;
                     $value = get_user_meta((int) $user->ID, $key, true);
                     ?>
                     <tr>
-                        <th><label for="<?php echo esc_attr($field_id); ?>"><?php echo esc_html((string) $field['label']); ?></label></th>
+                        <th><label for="<?php echo esc_attr($field_id); ?>"><?php echo esc_html($this->field_label($field)); ?></label></th>
                         <td><?php $this->render_field_input($field, $field_id, $value, false, 'regular-text'); ?></td>
                     </tr>
                 <?php endforeach; ?>
@@ -887,7 +895,7 @@ JS;
         $attributes = [
             'data-caf-field' => '1',
             'data-caf-key'   => (string) $field['key'],
-            'data-caf-label' => (string) $field['label'],
+            'data-caf-label' => $this->field_label($field),
         ];
 
         if (!empty($field['validation'])) {
@@ -928,7 +936,7 @@ JS;
         }
 
         if ($type === 'checkbox') {
-            echo '<label><input type="checkbox" name="' . esc_attr($key) . '" id="' . esc_attr($field_id) . '" value="1" ' . checked((string) $value, '1', false) . $required_attr . $validation_attrs . ' /> ' . esc_html((string) $field['label']) . '</label>';
+            echo '<label><input type="checkbox" name="' . esc_attr($key) . '" id="' . esc_attr($field_id) . '" value="1" ' . checked((string) $value, '1', false) . $required_attr . $validation_attrs . ' /> ' . esc_html($this->field_label($field)) . '</label>';
             return;
         }
 
@@ -943,7 +951,7 @@ JS;
     private function validate_posted_field(WP_Error $errors, array $field, bool $enforce_required = true): void {
         $key = (string) $field['key'];
         $value = trim((string) $this->get_posted_value($key));
-        $label = esc_html((string) $field['label']);
+        $label = esc_html($this->field_label($field));
 
         if ($enforce_required && $field['required'] === '1' && $value === '') {
             $errors->add($key . '_required', sprintf(__('%s is required.', 'custom-account-fields'), $label));

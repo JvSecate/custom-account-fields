@@ -79,9 +79,6 @@ msgid "Admin user profile"
 msgstr ""
 
 #: custom-account-fields/custom-account-fields.php:692
-msgid "Affiliated"
-msgstr ""
-
 #: custom-account-fields/custom-account-fields.php:704
 msgid "Applied to new users and to existing users that do not yet have this meta key. For checkboxes, use 1 or 0."
 msgstr ""
@@ -292,4 +289,19 @@ msgstr ""
 
 #: custom-account-fields/custom-account-fields.php
 msgid "%s has an invalid option."
+msgstr ""
+
+msgid "First Name"
+msgstr ""
+
+msgid "Last Name"
+msgstr ""
+
+msgid "Phone"
+msgstr ""
+
+msgid "Affiliated"
+msgstr ""
+
+msgid "Reseller"
 msgstr ""
