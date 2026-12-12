@@ -15,6 +15,7 @@ final class Custom_Account_Fields_Checkout_Documents {
             return;
         }
         add_filter('woocommerce_checkout_fields', [self::class, 'add_fields']);
+        add_filter('woocommerce_checkout_posted_data', [self::class, 'map_type_for_pagbank'], 5);
         add_action('woocommerce_after_checkout_validation', [self::class, 'validate'], 10, 2);
         add_action('woocommerce_checkout_update_order_meta', [self::class, 'save_order_meta'], 10, 1);
         add_action('woocommerce_checkout_update_user_meta', [self::class, 'save_user_meta'], 10, 2);
@@ -52,12 +53,27 @@ final class Custom_Account_Fields_Checkout_Documents {
         return $fields;
     }
 
+    /**
+     * PagBank reads the person type as 1 (individual) / 2 (company) and would treat our "J"
+     * as an individual. Only the checkout data is mapped; order and user meta keep F / J.
+     */
+    public static function map_type_for_pagbank($data) {
+        if (is_array($data) && isset($data['billing_persontype'])) {
+            $data['billing_persontype'] = self::is_company($data['billing_persontype']) ? '2' : '1';
+        }
+        return $data;
+    }
+
+    private static function is_company($value): bool {
+        return in_array((string) $value, ['J', '2'], true);
+    }
+
     private static function digits(string $v): string {
         return preg_replace('/\D/', '', $v) ?? '';
     }
 
     public static function validate(array $data, WP_Error $errors): void {
-        $type = ($data['billing_persontype'] ?? 'F') === 'J' ? 'J' : 'F';
+        $type = self::is_company($data['billing_persontype'] ?? 'F') ? 'J' : 'F';
         if ($type === 'F') {
             if (!self::valid_cpf(self::digits((string) ($data['billing_cpf'] ?? '')))) {
                 $errors->add('billing_cpf_invalid', __('<strong>CPF</strong> is missing or invalid.', 'custom-account-fields'));
@@ -94,7 +110,7 @@ final class Custom_Account_Fields_Checkout_Documents {
     }
 
     public static function save_user_meta(int $customer_id, array $data): void {
-        $type = ($data['billing_persontype'] ?? 'F') === 'J' ? 'J' : 'F';
+        $type = self::is_company($data['billing_persontype'] ?? 'F') ? 'J' : 'F';
         update_user_meta($customer_id, 'billing_persontype', $type);
         update_user_meta($customer_id, 'billing_cpf', $type === 'F' ? self::digits((string) ($data['billing_cpf'] ?? '')) : '');
         update_user_meta($customer_id, 'billing_cnpj', $type === 'J' ? self::digits((string) ($data['billing_cnpj'] ?? '')) : '');
