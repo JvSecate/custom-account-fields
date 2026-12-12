@@ -322,3 +322,6 @@ msgstr "Afiliado"
 
 msgid "Reseller"
 msgstr "Revendedor"
+
+msgid "Enter the <strong>company name</strong>."
+msgstr "Informe a <strong>razão social</strong> da empresa."

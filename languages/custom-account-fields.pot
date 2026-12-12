@@ -305,3 +305,6 @@ msgstr ""
 
 msgid "Reseller"
 msgstr ""
+
+msgid "Enter the <strong>company name</strong>."
+msgstr ""

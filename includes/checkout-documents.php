@@ -65,6 +65,15 @@ final class Custom_Account_Fields_Checkout_Documents {
         } elseif (!self::valid_cnpj(self::digits((string) ($data['billing_cnpj'] ?? '')))) {
             $errors->add('billing_cnpj_invalid', __('<strong>CNPJ</strong> is missing or invalid.', 'custom-account-fields'));
         }
+
+        // A company needs its name, when the checkout has the company field at all.
+        if ($type === 'J' && isset($data['billing_company']) && '' === trim((string) $data['billing_company'])) {
+            $errors->add(
+                'billing_company_required',
+                __('Enter the <strong>company name</strong>.', 'custom-account-fields'),
+                ['id' => 'billing_company']
+            );
+        }
     }
 
     /** Order meta is written explicitly so only the relevant document is stored. */
@@ -106,6 +115,24 @@ final class Custom_Account_Fields_Checkout_Documents {
                 var cnpj = document.getElementById('billing_cnpj_field');
                 if (cpf) cpf.style.display = j ? 'none' : '';
                 if (cnpj) cnpj.style.display = j ? '' : 'none';
+                var company = document.getElementById('billing_company_field');
+                if (company) {
+                    // The company name is only mandatory for companies: mark it like the other required fields.
+                    company.classList.toggle('validate-required', j);
+                    var optional = company.querySelector('.optional');
+                    if (optional) optional.style.display = j ? 'none' : '';
+                    var label = company.querySelector('label');
+                    var mark = company.querySelector('.caf-required-mark');
+                    if (j && label && !mark) {
+                        mark = document.createElement('span');
+                        mark.className = 'required caf-required-mark';
+                        mark.setAttribute('aria-hidden', 'true');
+                        mark.textContent = '*';
+                        label.appendChild(mark);
+                    } else if (!j && mark) {
+                        mark.remove();
+                    }
+                }
             }
             document.addEventListener('change', function (e) {
                 if (e.target && e.target.id === 'billing_persontype') sync();
