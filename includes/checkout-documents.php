@@ -123,38 +123,44 @@ final class Custom_Account_Fields_Checkout_Documents {
         ?>
         <script>
         (function () {
+            function mark(row, required) {
+                if (!row) return;
+                row.classList.toggle('validate-required', required);
+                var optional = row.querySelector('.optional');
+                if (optional) optional.style.display = required ? 'none' : '';
+                var label = row.querySelector('label');
+                if (!label) return;
+                var existing = label.querySelector('.required');
+                if (required && !existing) {
+                    var star = document.createElement('span');
+                    star.className = 'required';
+                    star.setAttribute('aria-hidden', 'true');
+                    star.textContent = '*';
+                    label.appendChild(star);
+                } else if (!required && existing) {
+                    existing.remove();
+                }
+            }
             function sync() {
                 var t = document.getElementById('billing_persontype');
                 if (!t) return;
                 var j = t.value === 'J';
-                var cpf = document.getElementById('billing_cpf_field');
-                var cnpj = document.getElementById('billing_cnpj_field');
-                if (cpf) cpf.style.display = j ? 'none' : '';
-                if (cnpj) cnpj.style.display = j ? '' : 'none';
-                var company = document.getElementById('billing_company_field');
-                if (company) {
-                    // The company name is only mandatory for companies: mark it like the other required fields.
-                    company.classList.toggle('validate-required', j);
-                    var optional = company.querySelector('.optional');
-                    if (optional) optional.style.display = j ? 'none' : '';
-                    var label = company.querySelector('label');
-                    var mark = company.querySelector('.caf-required-mark');
-                    if (j && label && !mark) {
-                        mark = document.createElement('span');
-                        mark.className = 'required caf-required-mark';
-                        mark.setAttribute('aria-hidden', 'true');
-                        mark.textContent = '*';
-                        label.appendChild(mark);
-                    } else if (!j && mark) {
-                        mark.remove();
-                    }
-                }
+                [['billing_cpf_field', !j], ['billing_cnpj_field', j], ['billing_company_field', null]].forEach(function (item) {
+                    var row = document.getElementById(item[0]);
+                    if (!row) return;
+                    if (item[1] !== null) row.style.display = item[1] ? '' : 'none';
+                    else if (j) row.style.display = '';
+                    mark(row, item[1] === null ? j : item[1]);
+                });
             }
+            // PagBank's script reacts to the same events and only knows its own 1/2 values, hiding
+            // the company fields for "J". Running on the next tick keeps this state the final one.
+            function later() { setTimeout(sync, 0); }
             document.addEventListener('change', function (e) {
-                if (e.target && e.target.id === 'billing_persontype') sync();
+                if (e.target && (e.target.id === 'billing_persontype' || e.target.id === 'billing_country')) later();
             });
-            document.addEventListener('DOMContentLoaded', sync);
-            if (window.jQuery) jQuery(document.body).on('updated_checkout', sync);
+            document.addEventListener('DOMContentLoaded', later);
+            if (window.jQuery) jQuery(document.body).on('updated_checkout country_to_state_changed', later);
         })();
         </script>
         <?php
