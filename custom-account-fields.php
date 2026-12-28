@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Custom Account Fields
  * Description: Adds configurable customer account fields for WooCommerce registration, account editing, and admin user profiles.
- * Version: 0.3.4b4
+ * Version: 0.3.4b5
  * Author: Jv Secate
  * Requires Plugins: woocommerce
  * Text Domain: custom-account-fields
@@ -21,7 +21,7 @@ final class Custom_Account_Fields_Plugin {
     private const NONCE_ACTION   = 'custom_account_fields_save';
     private const NONCE_NAME     = 'custom_account_fields_nonce';
     private const FORM_MARKER    = 'custom_account_fields_form';
-    private const VERSION        = '0.3.4b4';
+    private const VERSION        = '0.3.4b5';
 
     private static ?self $instance = null;
 

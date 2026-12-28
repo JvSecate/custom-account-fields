@@ -20,6 +20,9 @@ final class Custom_Account_Fields_Checkout_Documents {
         add_action('woocommerce_checkout_update_order_meta', [self::class, 'save_order_meta'], 10, 1);
         add_action('woocommerce_checkout_update_user_meta', [self::class, 'save_user_meta'], 10, 2);
         add_action('wp_footer', [self::class, 'toggle_script']);
+        // PagBank shows the order document, but reads "J" as an individual.
+        add_action('woocommerce_order_details_after_customer_address', [self::class, 'show_company_document'], 10, 2);
+        add_filter('woocommerce_admin_billing_fields', [self::class, 'fix_admin_fields'], 25, 3);
     }
 
     public static function add_fields(array $fields): array {
@@ -62,6 +65,47 @@ final class Custom_Account_Fields_Checkout_Documents {
             $data['billing_persontype'] = self::is_company($data['billing_persontype']) ? '2' : '1';
         }
         return $data;
+    }
+
+    /** Company name and CNPJ below the billing address of the order pages. */
+    public static function show_company_document($address_type, $order): void {
+        if ('billing' !== $address_type || !$order instanceof WC_Order || 'J' !== $order->get_meta('_billing_persontype')) {
+            return;
+        }
+        $lines = array_filter([$order->get_billing_company()]);
+        $cnpj  = (string) $order->get_meta('_billing_cnpj');
+        if ('' !== $cnpj) {
+            $lines[] = __('CNPJ', 'custom-account-fields') . ': ' . $cnpj;
+        }
+        if ($lines) {
+            echo '<p class="caf-order-document">' . implode('<br>', array_map('esc_html', $lines)) . '</p>';
+        }
+    }
+
+    /**
+     * Admin order screen: the CNPJ on the summary row, and F / J as the person type choices so
+     * that saving the order keeps the stored type.
+     */
+    public static function fix_admin_fields($fields, $order = null, $context = 'edit') {
+        if (!is_array($fields) || !$order instanceof WC_Order) {
+            return $fields;
+        }
+        $type = (string) $order->get_meta('_billing_persontype');
+        if ('F' !== $type && 'J' !== $type) {
+            return $fields;
+        }
+        if ('J' === $type && isset($fields['pagbank_document_summary'])) {
+            $fields['pagbank_document_summary']['label'] = __('CNPJ', 'custom-account-fields');
+            $fields['pagbank_document_summary']['value'] = (string) $order->get_meta('_billing_cnpj');
+        }
+        if (isset($fields['persontype']['options'])) {
+            $fields['persontype']['options'] = [
+                ''  => $fields['persontype']['options'][''] ?? '',
+                'F' => __('Individual (CPF)', 'custom-account-fields'),
+                'J' => __('Company (CNPJ)', 'custom-account-fields'),
+            ];
+        }
+        return $fields;
     }
 
     private static function is_company($value): bool {
